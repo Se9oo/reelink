@@ -26,6 +26,7 @@ vi.mock('../src/notifications/web-push-api.js', async (importOriginal) => ({
 
 const NOW = new Date('2001-01-10T00:00:00Z');
 const daysAgo = (days: number) => new Date(NOW.getTime() - days * 24 * 60 * 60 * 1000);
+const hoursAfter = (date: Date, hours: number) => new Date(date.getTime() + hours * 60 * 60 * 1000);
 const invalidGrant = () => new KakaoApiError(400, 'token refresh', 'invalid_grant');
 
 function mockRefresh(result: RefreshedKakaoTokens | Error) {
@@ -65,7 +66,10 @@ describe('RemindersService (e2e)', () => {
 		vi.mocked(sendWebPush).mockReset().mockResolvedValue(true);
 		vi.mocked(refreshKakaoToken).mockReset();
 		await db.delete(pushSubscriptions).where(eq(pushSubscriptions.userId, testUserId));
-		await db.update(users).set({ notificationMethod: 'kakao', lastRemindedAt: null }).where(eq(users.id, testUserId));
+		await db
+			.update(users)
+			.set({ notificationMethod: 'kakao', lastRemindedAt: null, reminderDays: [1, 2, 3, 4, 5, 6, 7], reminderHour: 9 })
+			.where(eq(users.id, testUserId));
 		await db.delete(links).where(eq(links.userId, testUserId));
 		await db.delete(notificationChannels).where(eq(notificationChannels.userId, testUserId));
 		const [channel] = await db
@@ -104,14 +108,14 @@ describe('RemindersService (e2e)', () => {
 		return user.lastRemindedAt;
 	}
 
-	test('7일 넘은 안 본 링크가 있으면 안 본 링크 전체를 오래된 순으로 한 통에 담아 보내고 발송 시각을 남긴다.', async () => {
+	test('안 본 링크가 있으면 안 본 링크 전체를 오래된 순으로 한 통에 담아 보내고 발송 시각을 남긴다.', async () => {
 		await insertLink({ title: '최근 글', createdAt: daysAgo(3) });
 		await insertLink({ title: '오래된 글', createdAt: daysAgo(9) });
 		await insertLink({ title: null, url: 'https://n.news.naver.com/x', createdAt: daysAgo(8) });
 		await insertLink({ title: '본 글', status: 'viewed' });
 		await insertLink({ title: '지운 글', deletedAt: daysAgo(1) });
 
-		await reminders.sendDailyReminders(NOW);
+		await reminders.sendScheduledReminders(NOW);
 
 		expect(sendKakaoMemo).toHaveBeenCalledTimes(1);
 		expect(sendKakaoMemo).toHaveBeenCalledWith(
@@ -122,55 +126,104 @@ describe('RemindersService (e2e)', () => {
 		expect(await getLastRemindedAt()).toEqual(NOW);
 	});
 
-	test('안 본 링크가 모두 7일이 안 됐으면 보내지 않는다.', async () => {
-		await insertLink({ createdAt: daysAgo(3) });
+	async function setSchedule(reminderDays: number[], reminderHour: number) {
+		await db.update(users).set({ reminderDays, reminderHour }).where(eq(users.id, testUserId));
+	}
 
-		await reminders.sendDailyReminders(NOW);
+	test('저장한 지 하루 된 안 본 링크만 있어도 보낸다.', async () => {
+		await insertLink({ createdAt: daysAgo(1) });
 
-		expect(sendKakaoMemo).not.toHaveBeenCalled();
-	});
-
-	test('마지막 알림 후 3일이 안 지났으면 보내지 않는다.', async () => {
-		await db
-			.update(users)
-			.set({ lastRemindedAt: daysAgo(2) })
-			.where(eq(users.id, testUserId));
-		await insertLink();
-
-		await reminders.sendDailyReminders(NOW);
-
-		expect(sendKakaoMemo).not.toHaveBeenCalled();
-	});
-
-	test('3일 전 알림보다 크론이 조금 일찍 시작돼도 날짜 기준으로 3일이 지났으면 보낸다.', async () => {
-		await db
-			.update(users)
-			.set({ lastRemindedAt: new Date(daysAgo(3).getTime() + 150) })
-			.where(eq(users.id, testUserId));
-		await insertLink();
-
-		await reminders.sendDailyReminders(NOW);
+		await reminders.sendScheduledReminders(NOW);
 
 		expect(sendKakaoMemo).toHaveBeenCalledTimes(1);
 	});
 
-	test('마지막 알림 후 3일이 지났으면 다시 보낸다.', async () => {
+	test('오늘 요일을 고르지 않았으면 보내지 않는다.', async () => {
+		await setSchedule([1, 2], 9);
+		await insertLink();
+
+		await reminders.sendScheduledReminders(NOW);
+
+		expect(sendKakaoMemo).not.toHaveBeenCalled();
+	});
+
+	test('고른 시보다 이르면 보내지 않는다.', async () => {
+		await setSchedule([3], 10);
+		await insertLink();
+
+		await reminders.sendScheduledReminders(NOW);
+
+		expect(sendKakaoMemo).not.toHaveBeenCalled();
+	});
+
+	test('고른 시에서 2시간까지는 보내고, 그보다 늦으면 보내지 않는다.', async () => {
+		await insertLink();
+		await setSchedule([3], 7);
+
+		await reminders.sendScheduledReminders(NOW);
+
+		expect(sendKakaoMemo).toHaveBeenCalledTimes(1);
+
+		vi.mocked(sendKakaoMemo).mockClear();
+		await db.update(users).set({ lastRemindedAt: null }).where(eq(users.id, testUserId));
+		await setSchedule([3], 6);
+
+		await reminders.sendScheduledReminders(NOW);
+
+		expect(sendKakaoMemo).not.toHaveBeenCalled();
+	});
+
+	test('23시로 골랐으면 다음 날 0시에는 보내지 않는다(재시도가 자정을 넘지 않음).', async () => {
+		await setSchedule([1, 2, 3, 4, 5, 6, 7], 23);
+		await insertLink();
+
+		await reminders.sendScheduledReminders(hoursAfter(NOW, 15));
+
+		expect(sendKakaoMemo).not.toHaveBeenCalled();
+	});
+
+	test('오늘 이미 보냈으면 같은 날 다음 시에는 보내지 않는다.', async () => {
+		await db.update(users).set({ lastRemindedAt: NOW }).where(eq(users.id, testUserId));
+		await insertLink();
+
+		await reminders.sendScheduledReminders(hoursAfter(NOW, 1));
+
+		expect(sendKakaoMemo).not.toHaveBeenCalled();
+	});
+
+	test('어제 보냈어도 오늘 고른 시가 되면 다시 보낸다.', async () => {
 		await db
 			.update(users)
-			.set({ lastRemindedAt: daysAgo(3) })
+			.set({ lastRemindedAt: daysAgo(1) })
 			.where(eq(users.id, testUserId));
 		await insertLink();
 
-		await reminders.sendDailyReminders(NOW);
+		await reminders.sendScheduledReminders(NOW);
 
 		expect(sendKakaoMemo).toHaveBeenCalledTimes(1);
+	});
+
+	describe('handleHourly', () => {
+		test('새벽 3시에는 발송 뒤 refresh token 연장을 돌리고, 다른 시에는 돌리지 않는다.', async () => {
+			const refresh = vi.spyOn(reminders, 'refreshExpiringTokens').mockResolvedValue();
+
+			await reminders.handleHourly(hoursAfter(NOW, -6));
+
+			expect(refresh).toHaveBeenCalledTimes(1);
+
+			await reminders.handleHourly(NOW);
+
+			expect(refresh).toHaveBeenCalledTimes(1);
+
+			refresh.mockRestore();
+		});
 	});
 
 	test('알림을 끈 사용자(manual)에게는 보내지 않는다.', async () => {
 		await db.update(users).set({ notificationMethod: 'manual' }).where(eq(users.id, testUserId));
 		await insertLink();
 
-		await reminders.sendDailyReminders(NOW);
+		await reminders.sendScheduledReminders(NOW);
 
 		expect(sendKakaoMemo).not.toHaveBeenCalled();
 	});
@@ -179,7 +232,7 @@ describe('RemindersService (e2e)', () => {
 		await db.update(notificationChannels).set({ status: 'revoked' }).where(eq(notificationChannels.id, channelId));
 		await insertLink();
 
-		await reminders.sendDailyReminders(NOW);
+		await reminders.sendScheduledReminders(NOW);
 
 		expect(sendKakaoMemo).not.toHaveBeenCalled();
 	});
@@ -192,7 +245,7 @@ describe('RemindersService (e2e)', () => {
 		mockRefresh({ accessToken: 'new-access', refreshToken: null, expiresIn: 21599, refreshTokenExpiresIn: null });
 		await insertLink();
 
-		await reminders.sendDailyReminders(NOW);
+		await reminders.sendScheduledReminders(NOW);
 
 		expect(refreshKakaoToken).toHaveBeenCalledWith('valid-refresh');
 		expect(sendKakaoMemo).toHaveBeenCalledWith('new-access', expect.any(String), expect.any(String));
@@ -209,7 +262,7 @@ describe('RemindersService (e2e)', () => {
 		mockRefresh(invalidGrant());
 		await insertLink();
 
-		await reminders.sendDailyReminders(NOW);
+		await reminders.sendScheduledReminders(NOW);
 
 		expect(sendKakaoMemo).not.toHaveBeenCalled();
 		expect((await getChannel()).status).toBe('revoked');
@@ -234,7 +287,7 @@ describe('RemindersService (e2e)', () => {
 		});
 		await insertLink();
 
-		await reminders.sendDailyReminders(NOW);
+		await reminders.sendScheduledReminders(NOW);
 
 		expect(sendKakaoMemo).toHaveBeenCalledWith('other-job-access', expect.any(String), expect.any(String));
 		expect((await getChannel()).status).toBe('active');
@@ -260,7 +313,7 @@ describe('RemindersService (e2e)', () => {
 		});
 		await insertLink({ remindAt: NOW });
 
-		await Promise.all([reminders.sendDailyReminders(NOW), reminders.sendLinkAlarms(NOW)]);
+		await Promise.all([reminders.sendScheduledReminders(NOW), reminders.sendLinkAlarms(NOW)]);
 
 		expect(refreshKakaoToken).toHaveBeenCalledTimes(1);
 		expect((await getChannel()).status).toBe('active');
@@ -272,20 +325,28 @@ describe('RemindersService (e2e)', () => {
 		mockRefresh(new KakaoApiError(401, 'token refresh', 'invalid_client'));
 		await insertLink();
 
-		await reminders.sendDailyReminders(NOW);
+		await reminders.sendScheduledReminders(NOW);
 
 		expect(sendKakaoMemo).not.toHaveBeenCalled();
 		expect((await getChannel()).status).toBe('active');
 	});
 
-	test('발송이 일시적으로 실패하면 발송 시각을 남기지 않아 다음 날 다시 대상이 된다.', async () => {
-		vi.mocked(sendKakaoMemo).mockRejectedValue(new KakaoApiError(500, 'memo send'));
+	test('발송이 일시적으로 실패하면 발송 시각을 남기지 않아 다음 시에 다시 보낸다.', async () => {
+		vi.mocked(sendKakaoMemo).mockRejectedValueOnce(new KakaoApiError(500, 'memo send'));
+		await db
+			.update(notificationChannels)
+			.set({ tokenExpiresAt: hoursAfter(NOW, 3) })
+			.where(eq(notificationChannels.id, channelId));
 		await insertLink();
 
-		await reminders.sendDailyReminders(NOW);
+		await reminders.sendScheduledReminders(NOW);
 
 		expect(await getLastRemindedAt()).toBeNull();
 		expect((await getChannel()).status).toBe('active');
+
+		await reminders.sendScheduledReminders(hoursAfter(NOW, 1));
+
+		expect(await getLastRemindedAt()).toEqual(hoursAfter(NOW, 1));
 	});
 
 	test('발송이 401로 실패하면 토큰을 갱신해 한 번 더 보낸다.', async () => {
@@ -293,7 +354,7 @@ describe('RemindersService (e2e)', () => {
 		mockRefresh({ accessToken: 'new-access', refreshToken: null, expiresIn: 21599, refreshTokenExpiresIn: null });
 		await insertLink();
 
-		await reminders.sendDailyReminders(NOW);
+		await reminders.sendScheduledReminders(NOW);
 
 		expect(sendKakaoMemo).toHaveBeenLastCalledWith('new-access', expect.any(String), expect.any(String));
 		expect(await getLastRemindedAt()).toEqual(NOW);
@@ -305,7 +366,7 @@ describe('RemindersService (e2e)', () => {
 		mockRefresh(invalidGrant());
 		await insertLink();
 
-		await reminders.sendDailyReminders(NOW);
+		await reminders.sendScheduledReminders(NOW);
 
 		expect((await getChannel()).status).toBe('revoked');
 		expect(await getLastRemindedAt()).toBeNull();
@@ -315,7 +376,7 @@ describe('RemindersService (e2e)', () => {
 		vi.mocked(sendKakaoMemo).mockRejectedValue(new KakaoApiError(403, 'memo send', '-402'));
 		await insertLink();
 
-		await reminders.sendDailyReminders(NOW);
+		await reminders.sendScheduledReminders(NOW);
 
 		expect(refreshKakaoToken).not.toHaveBeenCalledWith('valid-refresh');
 		expect((await getChannel()).status).toBe('revoked');
@@ -325,13 +386,14 @@ describe('RemindersService (e2e)', () => {
 		vi.mocked(sendKakaoMemo).mockRejectedValue(new KakaoApiError(403, 'memo send', '-3'));
 		await insertLink();
 
-		await reminders.sendDailyReminders(NOW);
+		await reminders.sendScheduledReminders(NOW);
 
 		expect((await getChannel()).status).toBe('active');
 		expect(await getLastRemindedAt()).toBeNull();
 	});
 
 	test('한 사용자 발송이 실패해도 다른 사용자에게는 보낸다.', async () => {
+		await db.delete(users).where(eq(users.email, 'reminders-other@test.com'));
 		const [otherUser] = await db
 			.insert(users)
 			.values({ email: 'reminders-other@test.com', nickname: '다른사용자', notificationMethod: 'kakao' })
@@ -355,7 +417,7 @@ describe('RemindersService (e2e)', () => {
 			}
 		});
 
-		await reminders.sendDailyReminders(NOW);
+		await reminders.sendScheduledReminders(NOW);
 
 		const [other] = await db.select().from(users).where(eq(users.id, otherUser.id));
 		expect(other.lastRemindedAt).toEqual(NOW);
@@ -451,7 +513,7 @@ describe('RemindersService (e2e)', () => {
 			await subscribe('https://web.push.apple.com/desktop');
 			await insertLink({ title: '오래된 글' });
 
-			await reminders.sendDailyReminders(NOW);
+			await reminders.sendScheduledReminders(NOW);
 
 			expect(sendKakaoMemo).not.toHaveBeenCalled();
 			expect(sendWebPush).toHaveBeenCalledTimes(2);
@@ -473,7 +535,7 @@ describe('RemindersService (e2e)', () => {
 			await insertLink();
 			vi.mocked(sendKakaoMemo).mockRejectedValue(new KakaoApiError(500, 'memo send'));
 
-			await reminders.sendDailyReminders(NOW);
+			await reminders.sendScheduledReminders(NOW);
 
 			expect(await getLastRemindedAt()).toEqual(NOW);
 		});
@@ -484,7 +546,7 @@ describe('RemindersService (e2e)', () => {
 			await insertLink();
 			vi.mocked(sendWebPush).mockImplementation(async ({ endpoint }) => !endpoint.endsWith('gone'));
 
-			await reminders.sendDailyReminders(NOW);
+			await reminders.sendScheduledReminders(NOW);
 
 			expect(await getEndpoints()).toEqual(['https://fcm.googleapis.com/fcm/send/alive']);
 		});

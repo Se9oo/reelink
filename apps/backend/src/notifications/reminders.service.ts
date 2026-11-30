@@ -14,7 +14,8 @@ import { isWebPushConfigured, sendWebPush, type WebPushPayload } from './web-pus
 
 const TOKEN_REFRESH_MARGIN_MS = 10 * 60 * 1000;
 const REFRESH_TOKEN_RENEW_BEFORE_MS = 14 * 24 * 60 * 60 * 1000;
-const REMIND_EVERY_DAYS = 3;
+const RETRY_WINDOW_HOURS = 2;
+const TOKEN_RENEW_HOUR = 3;
 const LINK_ALARM_GIVE_UP_MS = 60 * 60 * 1000;
 const DAILY_PUSH_TTL_SECONDS = 12 * 60 * 60;
 const KAKAO_SCOPE_NOT_AGREED = '-402';
@@ -30,6 +31,12 @@ type Subscription = typeof pushSubscriptions.$inferSelect;
  * notification_channels를 left join할 때 쓰는 조건. 그 사용자의 active 카카오 채널만 붙는다.
  * @param userId AnyColumn
  */
+function kstHour(date: Date) {
+	return Number(
+		new Intl.DateTimeFormat('en-US', { timeZone: 'Asia/Seoul', hour: 'numeric', hourCycle: 'h23' }).format(date),
+	);
+}
+
 function activeKakaoChannelOf(userId: AnyColumn) {
 	return and(
 		eq(notificationChannels.userId, userId),
@@ -290,13 +297,17 @@ export class RemindersService implements OnModuleInit {
 	}
 
 	/**
-	 * 매일 KST 09:00에 리마인드를 보낸 뒤, 보낼 게 없던 사용자까지 포함해 만료가 가까운 refresh token을 연장한다.
+	 * 매시 정각(KST)에 이 시각 묶음 알림을 보낸다. 발송이 거의 없는 새벽 3시 차례에만 발송이 끝난 뒤 이어서 만료가 가까운 refresh token을 연장한다
+	 * (따로 돌리면 같은 채널의 토큰을 동시에 갱신해 서로 덮어쓸 수 있어서).
+	 * @param now Date
 	 */
-	@Cron('0 9 * * *', { timeZone: 'Asia/Seoul' })
-	async handleDailyReminders() {
-		const now = new Date();
-		await this.sendDailyReminders(now);
-		await this.refreshExpiringTokens(now);
+	@Cron('0 * * * *', { timeZone: 'Asia/Seoul' })
+	async handleHourly(now: Date = new Date()) {
+		await this.sendScheduledReminders(now);
+
+		if (kstHour(now) === TOKEN_RENEW_HOUR) {
+			await this.refreshExpiringTokens(now);
+		}
 	}
 
 	/**
@@ -330,12 +341,13 @@ export class RemindersService implements OnModuleInit {
 	}
 
 	/**
-	 * 켜진 알림 채널(카카오 알림 on + 채널 active, 또는 웹 푸시 구독)이 있고, 등록 후 reminder_interval_days가 지난 안 본 링크가 있고,
-	 * 마지막 알림 후 KST 날짜 기준 3일이 지난 사용자에게 한 통씩 보낸다. 한 사용자가 실패해도 나머지는 계속 처리한다.
+	 * 켜진 알림 채널(카카오 알림 on + 채널 active, 또는 웹 푸시 구독)이 있고, 오늘(KST) 요일이 reminder_days에 있고,
+	 * 지금 시(KST)가 reminder_hour부터 2시간 안(자정은 넘지 않음)이고, 오늘 아직 보내지 않았고, 안 본 링크가 하나라도 있는 사용자에게
+	 * 한 통씩 보낸다. 발송이 실패하면 last_reminded_at이 안 채워져 2시간 안의 다음 시에 다시 대상이 된다. 한 사용자가 실패해도 나머지는 계속 처리한다.
 	 * @param now Date
 	 */
-	async sendDailyReminders(now: Date) {
-		const nowParam = sql`${now.toISOString()}::timestamptz`;
+	async sendScheduledReminders(now: Date) {
+		const kstNow = sql`(${now.toISOString()}::timestamptz at time zone 'Asia/Seoul')`;
 		const targets = await this.db
 			.select({ userId: users.id, notificationMethod: users.notificationMethod, channel: notificationChannels })
 			.from(users)
@@ -343,22 +355,17 @@ export class RemindersService implements OnModuleInit {
 			.where(
 				and(
 					or(kakaoNotificationOn(), this.hasPushSubscription()),
+					sql`extract(isodow from ${kstNow})::int = any(${users.reminderDays})`,
+					sql`extract(hour from ${kstNow})::int between ${users.reminderHour} and least(${users.reminderHour} + ${RETRY_WINDOW_HOURS}::int, 23)`,
 					or(
 						isNull(users.lastRemindedAt),
-						sql`(${users.lastRemindedAt} at time zone 'Asia/Seoul')::date <= (${nowParam} at time zone 'Asia/Seoul')::date - ${REMIND_EVERY_DAYS}::int`,
+						sql`(${users.lastRemindedAt} at time zone 'Asia/Seoul')::date < ${kstNow}::date`,
 					),
 					exists(
 						this.db
 							.select({ id: links.id })
 							.from(links)
-							.where(
-								and(
-									eq(links.userId, users.id),
-									eq(links.status, 'unviewed'),
-									isNull(links.deletedAt),
-									sql`${links.createdAt} <= ${nowParam} - make_interval(days => ${users.reminderIntervalDays})`,
-								),
-							),
+							.where(and(eq(links.userId, users.id), eq(links.status, 'unviewed'), isNull(links.deletedAt))),
 					),
 				),
 			);

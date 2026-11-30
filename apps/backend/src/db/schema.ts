@@ -12,7 +12,6 @@ export const users = pgTable('users', {
 	email: text('email').notNull(),
 	nickname: text('nickname').notNull(),
 	avatarUrl: text('avatar_url'),
-	reminderIntervalDays: integer('reminder_interval_days').notNull().default(7),
 	notificationMethod: text('notification_method').notNull().default('manual'),
 	lastRemindedAt: timestamp('last_reminded_at', { withTimezone: true }),
 	reminderDays: integer('reminder_days')

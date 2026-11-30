@@ -9,6 +9,6 @@ import { RemindersService } from './reminders.service.js';
 process.loadEnvFile(existsSync('.env.local') ? '.env.local' : '.env');
 
 const app = await NestFactory.createApplicationContext(AppModule);
-await app.get(RemindersService).handleDailyReminders();
+await app.get(RemindersService).handleHourly();
 await app.close();
 process.exit(0);
