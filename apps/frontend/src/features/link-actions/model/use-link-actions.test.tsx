@@ -362,7 +362,9 @@ describe('useLinkActions', () => {
 		const NOW = new Date(2030, 0, 1, 15, 20);
 		const NO_CHANNEL_MESSAGE = '알림을 받을 곳이 없어요';
 
-		function mockNotificationSettings(settings: NotificationSettings) {
+		function mockNotificationSettings(
+			settings: Pick<NotificationSettings, 'notificationMethod' | 'kakaoStatus' | 'pushSubscriptionCount'>,
+		) {
 			vi.mocked(apiClient.get).mockImplementation(((url: string) => ({
 				json: async () => (url === 'notifications/settings' ? settings : folders),
 			})) as never);

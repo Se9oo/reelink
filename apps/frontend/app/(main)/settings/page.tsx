@@ -4,6 +4,7 @@ import Link from 'next/link';
 
 import { KakaoBotConnect } from '@/features/connect-kakao-bot/ui/kakao-bot-connect';
 import { KakaoNotificationConnect } from '@/features/connect-kakao-notification/ui/kakao-notification-connect';
+import { ReminderSchedule } from '@/features/reminder-schedule/ui/reminder-schedule';
 import { ThemeSwitch } from '@/features/toggle-theme/ui/theme-switch';
 import { WebPushDescription, WebPushToggle } from '@/features/web-push-notification/ui/web-push-toggle';
 import { WithdrawButton } from '@/features/withdraw-account/ui/withdraw-button';
@@ -27,12 +28,13 @@ export default function SettingsPage() {
 				</SettingsGroup>
 
 				<SettingsGroup label="알림">
-					<SettingsRow label="카카오톡 알림" description="안 본 링크가 쌓이면 3일에 한 번 카카오톡으로 알려드려요">
+					<SettingsRow label="카카오톡 알림" description="안 본 링크가 있으면 카카오톡으로 알려드려요">
 						<KakaoNotificationConnect />
 					</SettingsRow>
 					<SettingsRow label="이 기기에서 알림 받기" description={<WebPushDescription />}>
 						<WebPushToggle />
 					</SettingsRow>
+					<ReminderSchedule />
 				</SettingsGroup>
 
 				<SettingsGroup label="링크 등록">
