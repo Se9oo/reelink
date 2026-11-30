@@ -195,10 +195,18 @@ export function useLinkActions() {
 		);
 	}
 
-	function onToggleViewed(link: Link) {
-		const toggle = link.status === 'unviewed' ? viewLink : unviewLink;
+	function onToggleViewed(
+		link: Link,
+		{ viewed = link.status === 'viewed', onFailed }: { viewed?: boolean; onFailed?: () => void } = {},
+	) {
+		const toggle = viewed ? unviewLink : viewLink;
 
-		toggle.mutate(link.id, { onError: () => showFailure('봤어요 상태를 바꾸지 못했어요') });
+		toggle.mutate(link.id, {
+			onError: () => {
+				onFailed?.();
+				showFailure('봤어요 상태를 바꾸지 못했어요');
+			},
+		});
 	}
 
 	function onCopy(link: Link) {

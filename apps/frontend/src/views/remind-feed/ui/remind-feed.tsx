@@ -14,7 +14,6 @@ import {
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { overlay } from 'overlay-kit';
 import { ActionButton } from 'seed-design/ui/action-button';
-import { Snackbar, useSnackbarAdapter } from 'seed-design/ui/snackbar';
 
 import { mergeFeed } from '@/views/remind-feed/model/merge-feed';
 import { FeedActions } from '@/views/remind-feed/ui/feed-actions';
@@ -26,7 +25,6 @@ import { RegisterLinkModal } from '@/features/register-link/ui/register-link-mod
 import { foldersQueryOptions } from '@/entities/folder/api/get-folders';
 import { buildFolderPath } from '@/entities/folder/model/build-folder-path';
 import { type Feed, feedKeys, feedQueryOptions } from '@/entities/link/api/get-feed';
-import { useUnviewLink } from '@/entities/link/api/unview-link';
 import { useViewLink } from '@/entities/link/api/view-link';
 import { Link } from '@/entities/link/model/types';
 
@@ -40,9 +38,7 @@ export function RemindFeed() {
 	const { data: folders = [] } = useQuery(foldersQueryOptions());
 	const queryClient = useQueryClient();
 	const viewLink = useViewLink();
-	const unviewLink = useUnviewLink();
-	const snackbar = useSnackbarAdapter();
-	const { onDelete, onCopy, onEdit, onMove, onRemind, onClearRemind } = useLinkActions();
+	const { onDelete, onCopy, onEdit, onMove, onRemind, onClearRemind, onToggleViewed } = useLinkActions();
 	const router = useRouter();
 	const listRef = useRef<HTMLDivElement>(null);
 
@@ -140,11 +136,11 @@ export function RemindFeed() {
 		const previous = { viewedIds, unviewedIds };
 
 		markViewed(link, !viewed);
-		(viewed ? unviewLink : viewLink).mutate(link.id, {
-			onError: () => {
+		onToggleViewed(link, {
+			viewed,
+			onFailed: () => {
 				setViewedIds(previous.viewedIds);
 				setUnviewedIds(previous.unviewedIds);
-				snackbar.create({ render: () => <Snackbar variant="critical" message="봤어요 상태를 바꾸지 못했어요" /> });
 			},
 		});
 	}

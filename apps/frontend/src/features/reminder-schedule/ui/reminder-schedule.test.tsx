@@ -137,6 +137,19 @@ describe('ReminderSchedule', () => {
 		expect(screen.getByRole('checkbox', { name: '금' })).not.toBeChecked();
 	});
 
+	test('시각 저장에 실패하면 원래 시각으로 돌아온다', async () => {
+		const user = userEvent.setup();
+		mockApi({ reminderHour: 9 });
+		vi.mocked(apiClient.patch).mockReturnValue({ json: () => Promise.reject(new Error('fail')) } as never);
+		renderSchedule();
+
+		await user.click(await screen.findByLabelText('알림 시각'));
+		await user.click(await screen.findByRole('option', { name: '오전 7시' }));
+
+		expect(await screen.findByText('알림 받을 때를 바꾸지 못했어요')).toBeInTheDocument();
+		expect(screen.getByLabelText('알림 시각')).toHaveTextContent('오전 9시');
+	});
+
 	test('켜진 알림이 있으면 안 본 링크가 있을 때 이때 알려준다고 안내한다', async () => {
 		mockApi();
 		renderSchedule();
