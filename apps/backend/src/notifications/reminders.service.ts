@@ -27,16 +27,16 @@ const CONCURRENCY = 10;
 type Channel = typeof notificationChannels.$inferSelect;
 type Subscription = typeof pushSubscriptions.$inferSelect;
 
-/**
- * notification_channels를 left join할 때 쓰는 조건. 그 사용자의 active 카카오 채널만 붙는다.
- * @param userId AnyColumn
- */
 function kstHour(date: Date) {
 	return Number(
 		new Intl.DateTimeFormat('en-US', { timeZone: 'Asia/Seoul', hour: 'numeric', hourCycle: 'h23' }).format(date),
 	);
 }
 
+/**
+ * notification_channels를 left join할 때 쓰는 조건. 그 사용자의 active 카카오 채널만 붙는다.
+ * @param userId AnyColumn
+ */
 function activeKakaoChannelOf(userId: AnyColumn) {
 	return and(
 		eq(notificationChannels.userId, userId),
@@ -356,7 +356,7 @@ export class RemindersService implements OnModuleInit {
 				and(
 					or(kakaoNotificationOn(), this.hasPushSubscription()),
 					sql`extract(isodow from ${kstNow})::int = any(${users.reminderDays})`,
-					sql`extract(hour from ${kstNow})::int between ${users.reminderHour} and least(${users.reminderHour} + ${RETRY_WINDOW_HOURS}::int, 23)`,
+					sql`extract(hour from ${kstNow})::int between ${users.reminderHour} and ${users.reminderHour} + ${RETRY_WINDOW_HOURS}::int`,
 					or(
 						isNull(users.lastRemindedAt),
 						sql`(${users.lastRemindedAt} at time zone 'Asia/Seoul')::date < ${kstNow}::date`,
