@@ -44,10 +44,13 @@ export class NotificationsController {
 
 	@Patch('settings')
 	@UseGuards(JwtAuthGuard, NotGuestGuard)
-	async updateSettings(@Req() req: Request, @Body('notificationMethod') notificationMethod: unknown) {
+	async updateSettings(
+		@Req() req: Request,
+		@Body() body: { notificationMethod?: unknown; reminderDays?: unknown; reminderHour?: unknown } | undefined,
+	) {
 		const { sub: userId } = req.user as JwtPayload;
 
-		return await this.notificationsService.updateNotificationMethod(userId, notificationMethod);
+		return await this.notificationsService.updateSettings(userId, body ?? {});
 	}
 
 	@Put('push/subscription')

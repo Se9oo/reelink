@@ -92,6 +92,13 @@
       "when": 1795666916406,
       "tag": "0012_slim_madame_masque",
       "breakpoints": true
+    },
+    {
+      "idx": 13,
+      "version": "7",
+      "when": 1796001470300,
+      "tag": "0013_pale_master_mold",
+      "breakpoints": true
     }
   ]
 }

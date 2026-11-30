@@ -139,7 +139,13 @@ describe('NotificationsController (e2e)', () => {
 			.get('/notifications/settings')
 			.set('Cookie', `access_token=${accessToken}`)
 			.expect(200);
-		expect(settings.body).toEqual({ notificationMethod: 'kakao', kakaoStatus: 'active', pushSubscriptionCount: 0 });
+		expect(settings.body).toEqual({
+			notificationMethod: 'kakao',
+			kakaoStatus: 'active',
+			pushSubscriptionCount: 0,
+			reminderDays: [1, 2, 3, 4, 5, 6, 7],
+			reminderHour: 9,
+		});
 	});
 
 	test('revoked 상태에서 다시 연동하면 같은 행을 active로 갱신한다.', async () => {
@@ -167,7 +173,13 @@ describe('NotificationsController (e2e)', () => {
 		test('알림 방법을 manual로 바꾸면 바뀐 설정을 반환한다.', async () => {
 			const res = await patchSettings({ notificationMethod: 'manual' }).expect(200);
 
-			expect(res.body).toEqual({ notificationMethod: 'manual', kakaoStatus: 'active', pushSubscriptionCount: 0 });
+			expect(res.body).toEqual({
+				notificationMethod: 'manual',
+				kakaoStatus: 'active',
+				pushSubscriptionCount: 0,
+				reminderDays: [1, 2, 3, 4, 5, 6, 7],
+				reminderHour: 9,
+			});
 		});
 
 		test('카카오 채널이 active면 kakao로 다시 바꿀 수 있다.', async () => {
@@ -195,6 +207,58 @@ describe('NotificationsController (e2e)', () => {
 				.patch('/notifications/settings')
 				.set('Cookie', `access_token=${accessToken}`)
 				.expect(400);
+		});
+
+		describe('알림 받을 때', () => {
+			function getSettings() {
+				return request(app.getHttpServer())
+					.get('/notifications/settings')
+					.set('Cookie', `access_token=${accessToken}`)
+					.expect(200);
+			}
+
+			beforeEach(async () => {
+				await db
+					.update(users)
+					.set({ reminderDays: [1, 2, 3, 4, 5, 6, 7], reminderHour: 9 })
+					.where(eq(users.id, testUserId));
+			});
+
+			test('알림 받을 요일과 시를 바꾸면 중복을 지우고 정렬해 저장한다.', async () => {
+				const res = await patchSettings({ reminderDays: [5, 1, 3, 1], reminderHour: 21 }).expect(200);
+
+				expect(res.body).toMatchObject({ reminderDays: [1, 3, 5], reminderHour: 21 });
+			});
+
+			test('한 필드만 보내면 나머지는 그대로다.', async () => {
+				await patchSettings({ reminderDays: [1, 2], reminderHour: 7 }).expect(200);
+
+				const res = await patchSettings({ reminderHour: 8 }).expect(200);
+
+				expect(res.body).toMatchObject({ reminderDays: [1, 2], reminderHour: 8 });
+			});
+
+			test.each([
+				{ reminderDays: [] },
+				{ reminderDays: [0] },
+				{ reminderDays: [8] },
+				{ reminderDays: [1.5] },
+				{ reminderDays: '1' },
+				{ reminderHour: 24 },
+				{ reminderHour: -1 },
+				{ reminderHour: 9.5 },
+			])('잘못된 값(%o)이면 400을 반환한다.', async (body) => {
+				await patchSettings(body).expect(400);
+			});
+
+			test('한 필드라도 틀리면 다른 필드도 저장하지 않는다.', async () => {
+				await patchSettings({ reminderDays: [2], reminderHour: 10 }).expect(200);
+
+				await patchSettings({ reminderDays: [1], reminderHour: 24 }).expect(400);
+
+				const res = await getSettings();
+				expect(res.body).toMatchObject({ reminderDays: [2], reminderHour: 10 });
+			});
 		});
 	});
 

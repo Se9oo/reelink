@@ -15,6 +15,11 @@ export const users = pgTable('users', {
 	reminderIntervalDays: integer('reminder_interval_days').notNull().default(7),
 	notificationMethod: text('notification_method').notNull().default('manual'),
 	lastRemindedAt: timestamp('last_reminded_at', { withTimezone: true }),
+	reminderDays: integer('reminder_days')
+		.array()
+		.notNull()
+		.default(sql`'{1,2,3,4,5,6,7}'`),
+	reminderHour: integer('reminder_hour').notNull().default(9),
 	isGuest: boolean('is_guest').notNull().default(false),
 });
 

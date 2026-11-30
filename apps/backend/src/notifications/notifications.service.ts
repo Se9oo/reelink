@@ -7,18 +7,26 @@ import { notificationChannels, pushSubscriptions, users } from '../db/schema.js'
 
 import { exchangeKakaoCode, fetchKakaoUserId } from './kakao-api.js';
 
+function isIsoWeekday(value: unknown): value is number {
+	return Number.isInteger(value) && (value as number) >= 1 && (value as number) <= 7;
+}
+
 @Injectable()
 export class NotificationsService {
 	constructor(@Inject(DRIZZLE) private readonly db: DrizzleDb) {}
 
 	/**
-	 * 사용자의 알림 방법, 카카오 알림 연동 상태, 웹 푸시 구독 수를 반환한다.
+	 * 사용자의 알림 방법, 카카오 알림 연동 상태, 웹 푸시 구독 수, 알림 받을 요일과 시를 반환한다.
 	 * @param userId string
-	 * @returns { notificationMethod: string; kakaoStatus: string | null; pushSubscriptionCount: number } 카카오를 연동한 적이 없으면 kakaoStatus는 null, 구독 수는 모든 기기 합
+	 * @returns { notificationMethod: string; kakaoStatus: string | null; pushSubscriptionCount: number; reminderDays: number[]; reminderHour: number } 카카오를 연동한 적이 없으면 kakaoStatus는 null, 구독 수는 모든 기기 합, 요일은 ISO(1=월 … 7=일), 시는 KST 0~23
 	 */
 	async getSettings(userId: string) {
 		const [user] = await this.db
-			.select({ notificationMethod: users.notificationMethod })
+			.select({
+				notificationMethod: users.notificationMethod,
+				reminderDays: users.reminderDays,
+				reminderHour: users.reminderHour,
+			})
 			.from(users)
 			.where(eq(users.id, userId));
 		const [kakaoChannel] = await this.db
@@ -31,29 +39,66 @@ export class NotificationsService {
 			notificationMethod: user.notificationMethod,
 			kakaoStatus: kakaoChannel?.status ?? null,
 			pushSubscriptionCount,
+			reminderDays: user.reminderDays,
+			reminderHour: user.reminderHour,
 		};
 	}
 
 	/**
-	 * 알림 방법을 바꾼다. manual은 알림 끔, kakao는 카카오톡 알림 켬이다.
+	 * 알림 설정을 바꾼다. 보낸 필드만 바꾸고, 하나라도 틀리면 아무것도 저장하지 않는다.
+	 * 알림 방법은 manual(알림 끔) 또는 kakao(카카오톡 알림 켬), 요일은 ISO 1~7 정수 1개 이상(중복 제거 후 정렬해 저장), 시는 KST 0~23 정수다.
 	 * @param userId string
-	 * @param notificationMethod unknown 'manual' | 'kakao'만 허용
-	 * @returns { notificationMethod: string; kakaoStatus: string | null; pushSubscriptionCount: number } 바뀐 설정
-	 * @throws BadRequestException 지원하지 않는 값이거나, kakao로 바꾸는데 카카오 채널이 active가 아닌 경우
+	 * @param body { notificationMethod?: unknown; reminderDays?: unknown; reminderHour?: unknown }
+	 * @returns 바뀐 설정(getSettings와 같은 모양)
+	 * @throws BadRequestException 바꿀 필드가 없거나, 값이 틀렸거나, kakao로 바꾸는데 카카오 채널이 active가 아닌 경우
 	 */
-	async updateNotificationMethod(userId: string, notificationMethod: unknown) {
-		if (notificationMethod !== 'manual' && notificationMethod !== 'kakao') {
-			throw new BadRequestException('Unsupported notification method');
-		}
+	async updateSettings(
+		userId: string,
+		{
+			notificationMethod,
+			reminderDays,
+			reminderHour,
+		}: { notificationMethod?: unknown; reminderDays?: unknown; reminderHour?: unknown },
+	) {
+		const changes: Partial<Pick<typeof users.$inferInsert, 'notificationMethod' | 'reminderDays' | 'reminderHour'>> =
+			{};
 
-		if (notificationMethod === 'kakao') {
-			const { kakaoStatus } = await this.getSettings(userId);
-			if (kakaoStatus !== 'active') {
-				throw new BadRequestException('Kakao channel is not connected');
+		if (notificationMethod !== undefined) {
+			if (notificationMethod !== 'manual' && notificationMethod !== 'kakao') {
+				throw new BadRequestException('Unsupported notification method');
 			}
+
+			if (notificationMethod === 'kakao') {
+				const { kakaoStatus } = await this.getSettings(userId);
+				if (kakaoStatus !== 'active') {
+					throw new BadRequestException('Kakao channel is not connected');
+				}
+			}
+
+			changes.notificationMethod = notificationMethod;
 		}
 
-		await this.db.update(users).set({ notificationMethod }).where(eq(users.id, userId));
+		if (reminderDays !== undefined) {
+			if (!Array.isArray(reminderDays) || reminderDays.length === 0 || !reminderDays.every(isIsoWeekday)) {
+				throw new BadRequestException('Invalid reminder days');
+			}
+
+			changes.reminderDays = [...new Set(reminderDays)].sort((a, b) => a - b);
+		}
+
+		if (reminderHour !== undefined) {
+			if (!Number.isInteger(reminderHour) || (reminderHour as number) < 0 || (reminderHour as number) > 23) {
+				throw new BadRequestException('Invalid reminder hour');
+			}
+
+			changes.reminderHour = reminderHour as number;
+		}
+
+		if (Object.keys(changes).length === 0) {
+			throw new BadRequestException('Nothing to update');
+		}
+
+		await this.db.update(users).set(changes).where(eq(users.id, userId));
 
 		return await this.getSettings(userId);
 	}
