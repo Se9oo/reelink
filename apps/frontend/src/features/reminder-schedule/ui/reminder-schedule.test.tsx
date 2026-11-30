@@ -56,8 +56,8 @@ describe('ReminderSchedule', () => {
 		mockApi({ reminderDays: [1, 3, 5], reminderHour: 21 });
 		renderSchedule();
 
-		expect(await screen.findByRole('button', { name: '월' })).toHaveAttribute('aria-pressed', 'true');
-		expect(screen.getByRole('button', { name: '화' })).toHaveAttribute('aria-pressed', 'false');
+		expect(await screen.findByRole('checkbox', { name: '월' })).toBeChecked();
+		expect(screen.getByRole('checkbox', { name: '화' })).not.toBeChecked();
 		expect(screen.getByLabelText('알림 시각')).toHaveTextContent('오후 9시');
 	});
 
@@ -66,12 +66,12 @@ describe('ReminderSchedule', () => {
 		mockApi({ reminderDays: [1, 3] });
 		renderSchedule();
 
-		await user.click(await screen.findByRole('button', { name: '금' }));
+		await user.click(await screen.findByRole('checkbox', { name: '금' }));
 
 		await waitFor(() =>
 			expect(apiClient.patch).toHaveBeenCalledWith('notifications/settings', { json: { reminderDays: [1, 3, 5] } }),
 		);
-		expect(screen.getByRole('button', { name: '금' })).toHaveAttribute('aria-pressed', 'true');
+		expect(screen.getByRole('checkbox', { name: '금' })).toBeChecked();
 	});
 
 	test('요일을 빠르게 연달아 누르면 앞 요청의 응답이 와도 뒤에 누른 요일이 꺼지지 않는다', async () => {
@@ -83,22 +83,22 @@ describe('ReminderSchedule', () => {
 		})) as never);
 		renderSchedule();
 
-		await user.click(await screen.findByRole('button', { name: '금' }));
-		await user.click(screen.getByRole('button', { name: '토' }));
+		await user.click(await screen.findByRole('checkbox', { name: '금' }));
+		await user.click(screen.getByRole('checkbox', { name: '토' }));
 		await waitFor(() => expect(pending).toHaveLength(1));
 
 		pending[0]({ ...defaultSettings, reminderDays: [1, 3, 5] });
 
 		await waitFor(() => expect(pending).toHaveLength(2));
-		expect(screen.getByRole('button', { name: '토' })).toHaveAttribute('aria-pressed', 'true');
+		expect(screen.getByRole('checkbox', { name: '토' })).toBeChecked();
 		expect(apiClient.patch).toHaveBeenLastCalledWith('notifications/settings', {
 			json: { reminderDays: [1, 3, 5, 6] },
 		});
 
 		pending[1]({ ...defaultSettings, reminderDays: [1, 3, 5, 6] });
 
-		await waitFor(() => expect(screen.getByRole('button', { name: '금' })).toHaveAttribute('aria-pressed', 'true'));
-		expect(screen.getByRole('button', { name: '토' })).toHaveAttribute('aria-pressed', 'true');
+		await waitFor(() => expect(screen.getByRole('checkbox', { name: '금' })).toBeChecked());
+		expect(screen.getByRole('checkbox', { name: '토' })).toBeChecked();
 	});
 
 	test('마지막 남은 요일은 해제되지 않고 저장 요청도 보내지 않는다', async () => {
@@ -106,9 +106,9 @@ describe('ReminderSchedule', () => {
 		mockApi({ reminderDays: [3] });
 		renderSchedule();
 
-		await user.click(await screen.findByRole('button', { name: '수' }));
+		await user.click(await screen.findByRole('checkbox', { name: '수' }));
 
-		expect(screen.getByRole('button', { name: '수' })).toHaveAttribute('aria-pressed', 'true');
+		expect(screen.getByRole('checkbox', { name: '수' })).toBeChecked();
 		expect(apiClient.patch).not.toHaveBeenCalled();
 	});
 
@@ -131,10 +131,10 @@ describe('ReminderSchedule', () => {
 		vi.mocked(apiClient.patch).mockReturnValue({ json: () => Promise.reject(new Error('fail')) } as never);
 		renderSchedule();
 
-		await user.click(await screen.findByRole('button', { name: '금' }));
+		await user.click(await screen.findByRole('checkbox', { name: '금' }));
 
 		expect(await screen.findByText('알림 받을 때를 바꾸지 못했어요')).toBeInTheDocument();
-		expect(screen.getByRole('button', { name: '금' })).toHaveAttribute('aria-pressed', 'false');
+		expect(screen.getByRole('checkbox', { name: '금' })).not.toBeChecked();
 	});
 
 	test('켜진 알림이 있으면 안 본 링크가 있을 때 이때 알려준다고 안내한다', async () => {
@@ -157,8 +157,8 @@ describe('ReminderSchedule', () => {
 
 		expect(await screen.findByText('로그인하면 이때 알림을 받을 수 있어요')).toBeInTheDocument();
 		for (const day of ['월', '화', '수', '목', '금', '토', '일']) {
-			const chip = screen.getByRole('button', { name: day });
-			expect(chip).toHaveAttribute('aria-pressed', 'true');
+			const chip = screen.getByRole('checkbox', { name: day });
+			expect(chip).toBeChecked();
 			expect(chip).toBeDisabled();
 		}
 		const hour = screen.getByLabelText('알림 시각');

@@ -1,6 +1,7 @@
 'use client';
 
 import { useQuery } from '@tanstack/react-query';
+import { ChipLabel, ToggleChip } from 'seed-design/ui/chip';
 import { SelectContent, SelectGroup, SelectItem, SelectRoot, SelectTrigger } from 'seed-design/ui/select';
 import { Snackbar, useSnackbarAdapter } from 'seed-design/ui/snackbar';
 
@@ -73,27 +74,19 @@ export function ReminderSchedule() {
 				<p className="mt-0.5 text-[13px] break-keep text-[var(--seed-color-fg-neutral-muted)]">{description}</p>
 			</div>
 			<div className="flex gap-1.5">
-				{DAYS.map(({ value, label }) => {
-					const selected = reminderDays.includes(value);
-
-					return (
-						<button
-							key={value}
-							type="button"
-							aria-pressed={selected}
-							disabled={me.isGuest}
-							onClick={() => toggleDay(value)}
-							className={`h-9 flex-1 cursor-pointer rounded-full text-sm font-semibold transition-colors
-							disabled:cursor-not-allowed ${
-								selected
-									? 'bg-[var(--seed-color-bg-brand-solid)] text-[var(--seed-color-palette-static-white)]'
-									: 'bg-[var(--seed-color-bg-neutral-weak)] text-[var(--seed-color-fg-neutral-muted)]'
-							}`}
-						>
-							{label}
-						</button>
-					);
-				})}
+				{DAYS.map(({ value, label }) => (
+					<ToggleChip
+						key={value}
+						size="medium"
+						checked={reminderDays.includes(value)}
+						disabled={me.isGuest}
+						onCheckedChange={() => toggleDay(value)}
+						className="min-w-0 flex-1 data-checked:bg-[var(--seed-color-bg-brand-solid)]!
+							data-checked:hover:bg-[var(--seed-color-bg-brand-solid-pressed)]!"
+					>
+						<ChipLabel className="data-checked:text-[var(--seed-color-palette-static-white)]!">{label}</ChipLabel>
+					</ToggleChip>
+				))}
 			</div>
 			<SelectRoot
 				size="medium"
