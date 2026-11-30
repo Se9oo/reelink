@@ -58,9 +58,7 @@ describe('ReminderSchedule', () => {
 
 		expect(await screen.findByRole('button', { name: '월' })).toHaveAttribute('aria-pressed', 'true');
 		expect(screen.getByRole('button', { name: '화' })).toHaveAttribute('aria-pressed', 'false');
-		expect(screen.getByRole<HTMLSelectElement>('combobox', { name: '알림 시각' }).selectedOptions[0].textContent).toBe(
-			'오후 9시',
-		);
+		expect(screen.getByLabelText('알림 시각')).toHaveTextContent('오후 9시');
 	});
 
 	test('요일을 누르면 전체 요일 배열을 오름차순으로 저장한다', async () => {
@@ -74,6 +72,33 @@ describe('ReminderSchedule', () => {
 			expect(apiClient.patch).toHaveBeenCalledWith('notifications/settings', { json: { reminderDays: [1, 3, 5] } }),
 		);
 		expect(screen.getByRole('button', { name: '금' })).toHaveAttribute('aria-pressed', 'true');
+	});
+
+	test('요일을 빠르게 연달아 누르면 앞 요청의 응답이 와도 뒤에 누른 요일이 꺼지지 않는다', async () => {
+		const user = userEvent.setup();
+		mockApi({ reminderDays: [1, 3] });
+		const pending: Array<(settings: NotificationSettings) => void> = [];
+		vi.mocked(apiClient.patch).mockImplementation((() => ({
+			json: () => new Promise<NotificationSettings>((resolve) => pending.push(resolve)),
+		})) as never);
+		renderSchedule();
+
+		await user.click(await screen.findByRole('button', { name: '금' }));
+		await user.click(screen.getByRole('button', { name: '토' }));
+		await waitFor(() => expect(pending).toHaveLength(1));
+
+		pending[0]({ ...defaultSettings, reminderDays: [1, 3, 5] });
+
+		await waitFor(() => expect(pending).toHaveLength(2));
+		expect(screen.getByRole('button', { name: '토' })).toHaveAttribute('aria-pressed', 'true');
+		expect(apiClient.patch).toHaveBeenLastCalledWith('notifications/settings', {
+			json: { reminderDays: [1, 3, 5, 6] },
+		});
+
+		pending[1]({ ...defaultSettings, reminderDays: [1, 3, 5, 6] });
+
+		await waitFor(() => expect(screen.getByRole('button', { name: '금' })).toHaveAttribute('aria-pressed', 'true'));
+		expect(screen.getByRole('button', { name: '토' })).toHaveAttribute('aria-pressed', 'true');
 	});
 
 	test('마지막 남은 요일은 해제되지 않고 저장 요청도 보내지 않는다', async () => {
@@ -92,7 +117,8 @@ describe('ReminderSchedule', () => {
 		mockApi();
 		renderSchedule();
 
-		await user.selectOptions(await screen.findByRole('combobox', { name: '알림 시각' }), '오전 7시');
+		await user.click(await screen.findByLabelText('알림 시각'));
+		await user.click(await screen.findByRole('option', { name: '오전 7시' }));
 
 		await waitFor(() =>
 			expect(apiClient.patch).toHaveBeenCalledWith('notifications/settings', { json: { reminderHour: 7 } }),
@@ -135,8 +161,8 @@ describe('ReminderSchedule', () => {
 			expect(chip).toHaveAttribute('aria-pressed', 'true');
 			expect(chip).toBeDisabled();
 		}
-		const hour = screen.getByRole<HTMLSelectElement>('combobox', { name: '알림 시각' });
+		const hour = screen.getByLabelText('알림 시각');
 		expect(hour).toBeDisabled();
-		expect(hour.selectedOptions[0].textContent).toBe('오전 9시');
+		expect(hour).toHaveTextContent('오전 9시');
 	});
 });

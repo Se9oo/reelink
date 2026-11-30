@@ -1,6 +1,7 @@
 'use client';
 
 import { useQuery } from '@tanstack/react-query';
+import { SelectContent, SelectGroup, SelectItem, SelectRoot, SelectTrigger } from 'seed-design/ui/select';
 import { Snackbar, useSnackbarAdapter } from 'seed-design/ui/snackbar';
 
 import { notificationSettingsQueryOptions } from '@/entities/notification/api/get-notification-settings';
@@ -67,7 +68,10 @@ export function ReminderSchedule() {
 
 	return (
 		<div className={`flex flex-col gap-3 px-5 py-3.5 ${me.isGuest ? 'opacity-50' : ''}`}>
-			<p className="text-[15px] font-semibold text-[var(--seed-color-fg-neutral)]">알림 받을 때</p>
+			<div>
+				<p className="text-[15px] font-semibold text-[var(--seed-color-fg-neutral)]">알림 받을 때</p>
+				<p className="mt-0.5 text-[13px] break-keep text-[var(--seed-color-fg-neutral-muted)]">{description}</p>
+			</div>
 			<div className="flex gap-1.5">
 				{DAYS.map(({ value, label }) => {
 					const selected = reminderDays.includes(value);
@@ -91,21 +95,21 @@ export function ReminderSchedule() {
 					);
 				})}
 			</div>
-			<select
-				aria-label="알림 시각"
-				value={reminderHour}
+			<SelectRoot
+				size="medium"
+				value={[String(reminderHour)]}
 				disabled={me.isGuest}
-				onChange={(event) => save({ reminderHour: Number(event.target.value) })}
-				className="h-10 cursor-pointer rounded-lg bg-[var(--seed-color-bg-neutral-weak)] px-3 text-sm
-					text-[var(--seed-color-fg-neutral)] disabled:cursor-not-allowed"
+				onValueChange={([hour]) => hour !== undefined && save({ reminderHour: Number(hour) })}
 			>
-				{HOURS.map((hour) => (
-					<option key={hour} value={hour}>
-						{formatHour(hour)}
-					</option>
-				))}
-			</select>
-			<p className="text-[13px] break-keep text-[var(--seed-color-fg-neutral-muted)]">{description}</p>
+				<SelectTrigger aria-label="알림 시각" />
+				<SelectContent>
+					<SelectGroup>
+						{HOURS.map((hour) => (
+							<SelectItem key={hour} value={String(hour)} label={formatHour(hour)} />
+						))}
+					</SelectGroup>
+				</SelectContent>
+			</SelectRoot>
 		</div>
 	);
 }
