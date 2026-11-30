@@ -69,40 +69,44 @@ export function ReminderSchedule() {
 
 	return (
 		<div className={`flex flex-col gap-3 px-5 py-3.5 ${me.isGuest ? 'opacity-50' : ''}`}>
-			<div>
-				<p className="text-[15px] font-semibold text-[var(--seed-color-fg-neutral)]">알림 받을 때</p>
-				<p className="mt-0.5 text-[13px] break-keep text-[var(--seed-color-fg-neutral-muted)]">{description}</p>
+			<div className="flex items-center justify-between gap-4">
+				<div className="min-w-0">
+					<p className="text-[15px] font-semibold text-[var(--seed-color-fg-neutral)]">알림 받을 때</p>
+					<p className="mt-0.5 text-[13px] break-keep text-[var(--seed-color-fg-neutral-muted)]">{description}</p>
+				</div>
+				<div className="w-32 shrink-0">
+					<SelectRoot
+						size="medium"
+						value={[String(reminderHour)]}
+						disabled={me.isGuest}
+						onValueChange={([hour]) => hour !== undefined && save({ reminderHour: Number(hour) })}
+					>
+						<SelectTrigger aria-label="알림 시각" />
+						<SelectContent>
+							<SelectGroup>
+								{HOURS.map((hour) => (
+									<SelectItem key={hour} value={String(hour)} label={formatHour(hour)} />
+								))}
+							</SelectGroup>
+						</SelectContent>
+					</SelectRoot>
+				</div>
 			</div>
-			<div className="flex gap-1.5">
+			<div className="mt-1 flex gap-1.5">
 				{DAYS.map(({ value, label }) => (
 					<ToggleChip
 						key={value}
-						size="medium"
+						size="small"
 						checked={reminderDays.includes(value)}
 						disabled={me.isGuest}
 						onCheckedChange={() => toggleDay(value)}
-						className="min-w-0 flex-1 data-checked:bg-[var(--seed-color-bg-brand-solid)]!
+						className="min-w-0! flex-1 px-0! data-checked:bg-[var(--seed-color-bg-brand-solid)]!
 							data-checked:hover:bg-[var(--seed-color-bg-brand-solid-pressed)]!"
 					>
 						<ChipLabel className="data-checked:text-[var(--seed-color-palette-static-white)]!">{label}</ChipLabel>
 					</ToggleChip>
 				))}
 			</div>
-			<SelectRoot
-				size="medium"
-				value={[String(reminderHour)]}
-				disabled={me.isGuest}
-				onValueChange={([hour]) => hour !== undefined && save({ reminderHour: Number(hour) })}
-			>
-				<SelectTrigger aria-label="알림 시각" />
-				<SelectContent>
-					<SelectGroup>
-						{HOURS.map((hour) => (
-							<SelectItem key={hour} value={String(hour)} label={formatHour(hour)} />
-						))}
-					</SelectGroup>
-				</SelectContent>
-			</SelectRoot>
 		</div>
 	);
 }
