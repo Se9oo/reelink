@@ -4,7 +4,7 @@ import userEvent from '@testing-library/user-event';
 import { OverlayProvider } from 'overlay-kit';
 import { afterEach, describe, expect, test, vi } from 'vitest';
 
-import { KakaoBotConnect } from '@/features/connect-kakao-bot/ui/kakao-bot-connect';
+import { KakaoBotConnect, KakaoBotDescription } from '@/features/connect-kakao-bot/ui/kakao-bot-connect';
 
 import { LinkStatus } from '@/entities/kakao-bot/model/types';
 
@@ -29,6 +29,7 @@ function renderConnect() {
 	render(
 		<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
 			<OverlayProvider>
+				<KakaoBotDescription />
 				<KakaoBotConnect />
 			</OverlayProvider>
 		</QueryClientProvider>,
@@ -57,11 +58,24 @@ describe('KakaoBotConnect', () => {
 		expect(await screen.findAllByText('482913')).not.toHaveLength(0);
 	});
 
-	test('연동돼 있으면 연동됨과 다시 연동하기를 보여준다', async () => {
+	test('미연동이면 설명에 다시 연동하기가 없다', async () => {
+		mockApi({ status: { linked: false, linkedAt: null } });
+		renderConnect();
+
+		await screen.findByRole('button', { name: '연동하기' });
+
+		expect(screen.queryByRole('button', { name: '다시 연동하기' })).not.toBeInTheDocument();
+	});
+
+	test('연동돼 있으면 연동됨을 보여주고 설명의 다시 연동하기로 코드 모달을 연다', async () => {
 		mockApi({ status: { linked: true, linkedAt: '2026-11-01T00:00:00Z' } });
 		renderConnect();
 
 		expect(await screen.findByText('연동됨')).toBeInTheDocument();
-		expect(screen.getByRole('button', { name: '다시 연동하기' })).toBeInTheDocument();
+		expect(screen.queryByRole('button', { name: '연동하기' })).not.toBeInTheDocument();
+
+		await userEvent.click(screen.getByRole('button', { name: '다시 연동하기' }));
+
+		expect(await screen.findAllByText('482913')).not.toHaveLength(0);
 	});
 });

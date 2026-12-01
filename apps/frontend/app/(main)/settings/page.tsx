@@ -2,7 +2,7 @@ import type { ReactNode } from 'react';
 
 import Link from 'next/link';
 
-import { KakaoBotConnect } from '@/features/connect-kakao-bot/ui/kakao-bot-connect';
+import { KakaoBotConnect, KakaoBotDescription } from '@/features/connect-kakao-bot/ui/kakao-bot-connect';
 import { KakaoNotificationConnect } from '@/features/connect-kakao-notification/ui/kakao-notification-connect';
 import { ReminderSchedule } from '@/features/reminder-schedule/ui/reminder-schedule';
 import { ThemeSwitch } from '@/features/toggle-theme/ui/theme-switch';
@@ -38,7 +38,7 @@ export default function SettingsPage() {
 				</SettingsGroup>
 
 				<SettingsGroup label="링크 등록">
-					<SettingsRow label="카카오톡 봇 연동" description="봇 채팅방에 링크를 보내면 바로 저장돼요">
+					<SettingsRow label="카카오톡 봇 연동" description={<KakaoBotDescription />}>
 						<KakaoBotConnect />
 					</SettingsRow>
 				</SettingsGroup>

@@ -2,6 +2,7 @@
 
 import Link from 'next/link';
 
+import { IconCheckmarkFill } from '@karrotmarket/react-monochrome-icon';
 import { useQuery } from '@tanstack/react-query';
 import { overlay } from 'overlay-kit';
 import { ActionButton } from 'seed-design/ui/action-button';
@@ -13,13 +14,38 @@ import { meQueryOptions } from '@/entities/user/api/get-me';
 
 import { ROUTES } from '@/shared/config/routes';
 
-export function KakaoBotConnect() {
+function openLinkDialog() {
+	overlay.open(({ isOpen, close }) => <KakaoBotLinkDialog open={isOpen} onOpenChange={(open) => !open && close()} />);
+}
+
+function useLinkStatus() {
 	const { data: me } = useQuery(meQueryOptions());
 	const { data: status } = useQuery({ ...linkStatusQueryOptions(), enabled: me?.isGuest === false });
 
-	function openLinkDialog() {
-		overlay.open(({ isOpen, close }) => <KakaoBotLinkDialog open={isOpen} onOpenChange={(open) => !open && close()} />);
-	}
+	return { me, status };
+}
+
+export function KakaoBotDescription() {
+	const { status } = useLinkStatus();
+
+	return (
+		<>
+			봇 채팅방에 링크를 보내면 바로 저장돼요
+			{status?.linked && (
+				<button
+					type="button"
+					onClick={openLinkDialog}
+					className="mt-1.5 block text-[13px] text-[var(--seed-color-fg-neutral-subtle)] underline"
+				>
+					다시 연동하기
+				</button>
+			)}
+		</>
+	);
+}
+
+export function KakaoBotConnect() {
+	const { me, status } = useLinkStatus();
 
 	if (me?.isGuest) {
 		return (
@@ -33,12 +59,18 @@ export function KakaoBotConnect() {
 		return null;
 	}
 
+	if (status.linked) {
+		return (
+			<span className="flex items-center gap-1 text-sm font-semibold text-[var(--seed-color-fg-brand)]">
+				<IconCheckmarkFill size={14} />
+				연동됨
+			</span>
+		);
+	}
+
 	return (
-		<div className="flex items-center gap-2">
-			{status.linked && <span className="text-sm text-[var(--seed-color-fg-neutral-muted)]">연동됨</span>}
-			<ActionButton size="small" variant="neutralWeak" onClick={openLinkDialog}>
-				{status.linked ? '다시 연동하기' : '연동하기'}
-			</ActionButton>
-		</div>
+		<ActionButton size="small" variant="neutralWeak" onClick={openLinkDialog}>
+			연동하기
+		</ActionButton>
 	);
 }
