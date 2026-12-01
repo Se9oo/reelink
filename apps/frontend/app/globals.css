@@ -104,6 +104,43 @@ button:not(:disabled) {
 	}
 }
 
+.landing-underline {
+	position: relative;
+	white-space: nowrap;
+}
+
+.landing-underline::after {
+	content: '';
+	position: absolute;
+	right: 0;
+	bottom: -0.08em;
+	left: 0;
+	height: 0.2em;
+	background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 200 12' preserveAspectRatio='none'%3E%3Cpath d='M2 8 C60 2 140 2 198 6' stroke='%2366b0ff' stroke-width='5' fill='none' stroke-linecap='round'/%3E%3C/svg%3E")
+		no-repeat center / 100% 100%;
+}
+
+@keyframes landing-reveal {
+	from {
+		opacity: 0;
+		transform: translateY(32px);
+	}
+}
+
+@media (prefers-reduced-motion: no-preference) {
+	.landing-enter {
+		animation: fade-in-up 0.8s cubic-bezier(0.16, 1, 0.3, 1) both;
+	}
+
+	@supports (animation-timeline: view()) {
+		.landing-reveal {
+			animation: landing-reveal linear both;
+			animation-timeline: view();
+			animation-range: entry 0% entry 40%;
+		}
+	}
+}
+
 .seed-dialog__positioner {
 	top: var(--visual-viewport-top, 0px);
 	bottom: auto;

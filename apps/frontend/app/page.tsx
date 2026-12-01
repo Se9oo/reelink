@@ -1,8 +1,14 @@
+import { cookies } from 'next/headers';
 import { redirect } from 'next/navigation';
+
+import { LandingScreen } from '@/views/landing/ui/landing-screen';
 
 import { ROUTES } from '@/shared/config/routes';
 
-// TODO: 랜딩 페이지 만들면 이 리다이렉트 제거
-export default function Home() {
-	redirect(ROUTES.LOGIN);
+export default async function Home() {
+	if ((await cookies()).has('has_session')) {
+		redirect(ROUTES.HOME);
+	}
+
+	return <LandingScreen />;
 }
