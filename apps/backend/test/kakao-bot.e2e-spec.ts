@@ -215,7 +215,10 @@ describe('KakaoBot (e2e)', () => {
 		test('연동된 채팅방이 URL 없이 보내면 안내만 한다', async () => {
 			const user = await linkedUser();
 
-			expect(await send(user.botUserKey, '안녕')).toBe('링크를 보내주시면 저장해 드려요');
+			expect(await send(user.botUserKey, '안녕')).toBe('https://로 시작하는 링크를 보내주시면 저장해 드려요');
+			expect(await send(user.botUserKey, 'youtube.com/watch?v=abc')).toBe(
+				'https://로 시작하는 링크를 보내주시면 저장해 드려요',
+			);
 			expect(await savedLinks(user.id)).toHaveLength(0);
 		});
 
