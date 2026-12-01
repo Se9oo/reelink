@@ -19,9 +19,9 @@ import { IconFolderFill } from '@/shared/ui/icons/icon-folder-fill';
 import { ReelinkSymbol, ReelinkWordmark } from '@/shared/ui/logo/reelink-logo';
 
 const STATS = [
-	{ value: 'AI 정리', label: '맞는 폴더를 추천해요' },
-	{ value: '1번', label: '연동하면 카톡으로 바로 저장' },
-	{ value: '요일, 시각', label: '알림 받을 때를 직접 골라요' },
+	{ value: 'AI 정리', label: '알맞은 폴더로 나눠줘요' },
+	{ value: '보내면 끝', label: '카톡에 링크만 보내요' },
+	{ value: '원할 때만', label: '고른 시간에 알려줘요' },
 ];
 
 const LOGOS = [
@@ -150,7 +150,10 @@ function Showcase({
 				<h3 className="text-[26px] leading-snug font-extrabold tracking-[-0.02em] break-keep md:text-[34px]">
 					{title}
 				</h3>
-				<p className={`mt-3 max-w-[34ch] text-base leading-relaxed break-keep ${SHOWCASE_TONES[tone].description}`}>
+				<p
+					className={`mt-3 max-w-[34ch] text-base leading-relaxed break-keep md:text-lg
+						${SHOWCASE_TONES[tone].description}`}
+				>
 					{description}
 				</p>
 			</div>
@@ -247,7 +250,7 @@ export function LandingScreen() {
 						</h1>
 						<p
 							className="mt-5 mb-8 max-w-[30ch] text-base leading-relaxed break-keep
-								text-[var(--seed-color-fg-neutral-muted)] md:text-[17px]"
+								text-[var(--seed-color-fg-neutral-muted)] md:text-lg"
 						>
 							링크를 보내면 AI가 폴더로 정리하고, 잊기 전에 다시 꺼내 보여드려요
 						</p>
@@ -279,7 +282,7 @@ export function LandingScreen() {
 									+
 								</span>
 								<strong className="block text-2xl font-extrabold tracking-[-0.02em] md:text-[28px]">{value}</strong>
-								<span className="mt-1 block text-[13px] leading-snug break-keep opacity-75">{label}</span>
+								<span className="mt-1.5 block text-sm leading-snug break-keep opacity-80 md:text-[15px]">{label}</span>
 							</li>
 						))}
 					</ul>
@@ -303,7 +306,7 @@ export function LandingScreen() {
 					</h2>
 					<p
 						className="mx-auto mt-3.5 max-w-[46ch] text-base leading-relaxed break-keep
-							text-[var(--seed-color-fg-neutral-muted)]"
+							text-[var(--seed-color-fg-neutral-muted)] md:text-lg"
 					>
 						저장부터 정리, 다시 보기, 알림까지 링크 하나가 지나가는 길을 다 챙겨요
 					</p>
@@ -325,7 +328,7 @@ export function LandingScreen() {
 									</span>
 									<h3 className="mt-8 text-lg font-extrabold break-keep md:text-xl">{title}</h3>
 									<p
-										className={`mt-2 text-sm leading-relaxed break-keep ${
+										className={`mt-2 text-sm leading-relaxed break-keep md:text-[15px] ${
 											on ? 'text-[#dbeaff]' : 'text-[var(--seed-color-fg-neutral-muted)]'
 										}`}
 									>
@@ -387,7 +390,7 @@ export function LandingScreen() {
 									{index + 1}
 								</span>
 								<strong className="mt-4 block text-lg">{title}</strong>
-								<span className="text-sm text-[var(--seed-color-fg-neutral-subtle)]">{description}</span>
+								<span className="text-sm text-[var(--seed-color-fg-neutral-subtle)] md:text-[15px]">{description}</span>
 							</li>
 						))}
 					</ol>
