@@ -363,7 +363,7 @@ export function LandingScreen() {
 					<Showcase
 						tone="canvas"
 						title="알림은 원하는 때만"
-						description="요일과 시각을 고르면, 안 본 링크가 있을 때만 알려줘요"
+						description="요일과 시각을 정하거나, 링크마다 알림을 예약해요"
 					>
 						<div className="w-full max-w-[400px]">
 							<LockScreenIllustration />
